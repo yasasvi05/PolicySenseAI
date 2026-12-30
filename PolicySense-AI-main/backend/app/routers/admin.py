@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from .. import models
+from .. import models, quality
 from ..config import settings
 from ..db import get_db
 from ..rag import vectorstore
@@ -330,3 +330,14 @@ def analytics(db: Session = Depends(get_db)):
             ]
         ],
     }
+
+
+@router.get("/quality")
+def quality_report(
+    days: int = 30,
+    domain: str = "all",
+    include_demo: bool = False,
+    db: Session = Depends(get_db),
+):
+    """Customer feedback, unanswered questions, retrieval results and answer quality."""
+    return quality.quality_report(db, days=max(1, min(days, 365)), domain=domain, include_demo=include_demo)

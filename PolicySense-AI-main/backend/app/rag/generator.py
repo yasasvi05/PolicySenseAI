@@ -2,6 +2,7 @@
 """Generate grounded answers for banking and insurance queries."""
 
 import json
+from datetime import date as _date
 import logging
 
 from ..config import settings
@@ -170,6 +171,16 @@ def _template(
             )
 
         question_lower = question.lower()
+
+        if intent == "security" and record.get("unusual_activity"):
+            found = record["unusual_activity"]
+            if not found["alerts_found"]:
+                return (
+                    "I checked your recent transactions against your usual spending and found nothing unusual. "
+                    "This is a screening check, not a guarantee. If you think a payment is wrong, contact your bank."
+                )
+            lines = [f"{a['title']} ({a['risk']} risk). " + " ".join(a["reasons"]) for a in found["alerts"]]
+            return " ".join(lines) + " " + found["safety_advice"][0]
 
         asks_about_balance = (
             "balance" in question_lower
@@ -436,6 +447,60 @@ def _template(
             "information to answer this question accurately. "
             "Please contact your bank's support team."
         )
+
+    # What-if questions: the answer is the calculator's result, word for word.
+    if domain != "banking" and intent == "what_if" and record.get("policies"):
+        blocks = []
+        for entry in record["policies"]:
+            name = f"{entry['policy_name']} ({entry['policy_number']})"
+            a = entry.get("assessment")
+            if a:
+                cites = ", ".join(f"Section {x['section']}" for x in a.get("sources", []))
+                text = " ".join([a["headline"]] + list(a.get("consequences") or []))
+                blocks.append(f"{name}: {text}" + (f" (See {cites}.)" if cites else ""))
+            elif entry.get("all_cases"):
+                cases = " ".join(f"{c['label']}: {c['outcome']}" for c in entry["all_cases"])
+                cites = ", ".join(f"Section {x['section']}" for x in entry.get("sources", []))
+                blocks.append(f"{name}: it depends on how late you pay. {cases}" + (f" (See {cites}.)" if cites else ""))
+        return "\n\n".join(blocks)
+
+    # Payment plan questions: every number comes from the plan calculator.
+    if domain != "banking" and intent == "payment_plan" and record.get("policies"):
+        asked = None
+        text = question.lower()
+        for words, plan_name in (
+            (("half-yearly", "half yearly", "halfyearly", "six month"), "Half-yearly"),
+            (("quarterly", "every 3 months", "every three months"), "Quarterly"),
+            (("monthly", "every month"), "Monthly"),
+            (("yearly", "annual", "once a year"), "Yearly"),
+        ):
+            if any(w in text for w in words):
+                asked = plan_name
+                break
+        lines = []
+        for p in record["policies"]:
+            if not p.get("can_change_plan", True) and len(record["policies"]) > 1 and len(lines) > 0:
+                lines.append(f"{p['policy_name']} ({p['policy_number']}) is paid yearly only.")
+                continue
+            line = f"{p['policy_name']} ({p['policy_number']}) is on the {p['current_plan']} plan."
+            option = next((o for o in p["plans"] if o["plan"] == asked), None) if asked else None
+            if option and option["allowed"]:
+                line += (
+                    f" The {asked} plan is allowed: {option['instalments_per_year']} instalment(s) of "
+                    f"{fmt_money(option['amount_per_instalment'])}, {fmt_money(option['total_per_year'])} a year "
+                    f"({fmt_money(option['extra_cost_vs_yearly'])} more than paying yearly)."
+                    f" A change would start at your next renewal on {fmt_date(_date.fromisoformat(p['change_takes_effect_on']))}."
+                )
+            elif option:
+                line += f" The {asked} plan is not permitted for this policy. {option.get('note') or ''}".rstrip()
+            else:
+                if p.get("pending_change"):
+                    pending = p["pending_change"]
+                    line += f" A change to {pending['plan']} starts on {fmt_date(_date.fromisoformat(pending['effective_from']))}."
+                if p.get("recommendations"):
+                    line += " " + p["recommendations"][0]
+            lines.append(line)
+        return " ".join(lines) + (f" See{cite} for the payment terms." if cite else "")
 
     # Existing insurance fallback behavior.
     if intent == "penalty" and record:

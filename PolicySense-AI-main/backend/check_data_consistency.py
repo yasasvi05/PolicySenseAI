@@ -18,7 +18,7 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import inspect, select
 
 from app import models as m
 from app.config import settings
@@ -49,10 +49,12 @@ def collect(db):
     bcustomers, accounts, txns = load(m.BankCustomer), load(m.BankAccount), load(m.BankTransaction)
     cards, loans, complaints = load(m.BankCard), load(m.BankLoan), load(m.BankComplaint)
     users, docs, chunks, logs = load(m.User), load(m.Document), load(m.DocumentChunk), load(m.QueryLog)
+    plan_requests = load(m.PolicyPaymentPlan) if inspect(db.get_bind()).has_table("policy_payment_plans") else []
+    ratings = load(m.ResponseFeedback) if inspect(db.get_bind()).has_table("response_feedback") else []
     counts = [("customers", customers), ("policies", policies), ("payments", payments), ("claims", claims),
               ("renewals", renewals), ("bank_customers", bcustomers), ("accounts", accounts), ("transactions", txns),
               ("cards", cards), ("loans", loans), ("complaints", complaints), ("users", users),
-              ("documents", docs), ("chunks", chunks), ("query_logs", logs)]
+              ("documents", docs), ("chunks", chunks), ("query_logs", logs), ("payment_plans", plan_requests), ("feedback", ratings)]
 
     cust = {c.customer_id: c for c in customers}
     pol = {p.policy_id: p for p in policies}
@@ -190,6 +192,12 @@ def collect(db):
     has_policy = {p.customer_id for p in policies}
     check("I32", "INFO", "Insurance customers with no policies (their dashboard and assistant answers will be empty)",
           [("customers", c.customer_id, c.full_name) for c in customers if c.customer_id not in has_policy])
+
+    from app import payment_plans as _plans
+    check("P01", "ERROR", "Payment plan request points to a missing policy, another customer's policy, or a plan not permitted for that policy type",
+          [("policy_payment_plans", r.id, f"policy {r.policy_id}, plan {r.plan}") for r in plan_requests
+           if r.policy_id not in pol or pol[r.policy_id].customer_id != r.customer_id
+           or r.plan not in _plans.rules_for(pol[r.policy_id].policy_type)])
 
     # ------------------------------------------------------------------ BANKING
     owner_of_acct = {a.account_id: a.customer_id for a in accounts}
@@ -336,6 +344,11 @@ def collect(db):
                                          or l.domain != (user_by_id[l.user_id].domain or "insurance"))])
     check("Q02", "WARN", "Query logs not tied to any user (demo seed data; inflates admin analytics, incl. fake 'gemini' counts)",
           [("query_logs", "count", f"{sum(1 for l in logs if l.user_id is None)} of {len(logs)} logs")] if any(l.user_id is None for l in logs) else [])
+
+    log_by_id = {l.id: l for l in logs}
+    check("F01", "ERROR", "A rating points to a missing answer, or was given by a user who did not receive that answer",
+          [("response_feedback", r.id, f"query {r.query_id}, user {r.user_id}") for r in ratings
+           if r.query_id not in log_by_id or log_by_id[r.query_id].user_id != r.user_id])
 
     # ------------------------------------------------------------------ WHAT THE ASSISTANT WILL DO WITH THIS DATA
     accts_of = defaultdict(list)

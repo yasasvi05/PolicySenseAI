@@ -9,7 +9,7 @@ import { Modal } from '../../components/ui'
 import ArchitectureFlow from '../../components/assistant/ArchitectureFlow'
 import { cx } from '../../utils'
 
-const BANKING_SUGGESTED = ['What is my account balance?', 'Why was a fee charged on my account?', 'What happens if my UPI payment fails?', 'How do I raise a complaint?', 'What is the minimum balance requirement?']
+const BANKING_SUGGESTED = ['Is there any suspicious activity on my account?', 'What is my account balance?', 'Why was a fee charged on my account?', 'What happens if my UPI payment fails?', 'How do I raise a complaint?', 'What is the minimum balance requirement?']
 const INSURANCE_SUGGESTED = ['Why was I charged extra?', 'When is my renewal due?', 'What happens if I miss my renewal?', 'Why was my claim rejected?', 'What does my policy cover?']
 const uid = () => Math.random().toString(36).slice(2, 10)
 

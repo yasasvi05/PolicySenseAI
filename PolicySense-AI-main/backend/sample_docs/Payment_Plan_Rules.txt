@@ -1,0 +1,13 @@
+PolicySense Premium Payment Plans (demo terms)
+
+Section 1 - Payment plans
+Health Secure Plus premiums can be paid yearly, half-yearly, quarterly or monthly. Motor Shield Comprehensive premiums are paid yearly only. Other policy types are paid yearly unless a plan is listed for them.
+
+Section 2 - Cost of instalment plans
+Paying in instalments costs slightly more than paying yearly because a loading is added to the annual premium. For Health Secure Plus the loading is 1.8% for half-yearly, 2.8% for quarterly and 3.2% for monthly payments. Yearly payment has no loading and is the lowest-cost plan. These rates are illustrative demo rates.
+
+Section 3 - Changing your plan
+A customer can ask to change the payment plan of an active policy. The change starts at the next renewal. Payments already scheduled for the current term do not change. A request for a plan that is not permitted for the policy type is declined.
+
+Section 4 - Late payment of an instalment
+For this demo, each instalment follows the same late payment rule as the renewal premium. For Health Secure Plus the late payment fee in Section 6.2 applies (Rs 500 for 1 to 15 days late, Rs 1,000 for 16 to 30 days late), and a policy that is not paid within the 30-day grace period lapses (Section 7.1). For Motor Shield Comprehensive a late fee of Rs 300 applies for delays up to 15 days (Section 5.1).

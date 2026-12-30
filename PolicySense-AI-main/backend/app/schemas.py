@@ -60,3 +60,13 @@ class AssistantQuery(BaseModel):
 class FeedbackRequest(BaseModel):
     query_id: int
     value: Literal["up", "down"]
+    reason: Optional[Literal["wrong_figure", "wrong_clause", "wrong_record", "not_answered", "hard_to_understand", "other"]] = None
+    comment: Optional[str] = Field(default=None, max_length=500)
+
+
+class PaymentPlanChange(BaseModel):
+    plan: Literal["Yearly", "Half-yearly", "Quarterly", "Monthly"]
+
+
+class AlertReview(BaseModel):
+    decision: Literal["me", "not_me"]

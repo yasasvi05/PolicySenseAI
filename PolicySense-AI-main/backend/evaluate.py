@@ -40,7 +40,7 @@ PRICES = {
 TEMPERATURE = 0.2                            # Gemini 3.x ignores this and uses its own fixed sampling
 DECLINE_PHRASES = ["not available", "don't have", "do not have", "doesn't include", "does not include", "not present", "not found",
                    "cannot", "can't", "couldn't", "could not", "unable", "no information", "not mentioned", "not specified",
-                   "does not contain", "doesn't contain", "contact", "not in your", "isn't available", "is not available"]
+                   "does not contain", "doesn't contain", "not defined", "does not say", "doesn't say", "not stated", "does not specify", "doesn't specify", "contact", "not in your", "isn't available", "is not available"]
 OUT = Path("results.csv")
 FIELDS = ["customer_id", "domain", "category", "question", "model", "answer", "auto_correct", "facts_found", "seconds",
           "input_tokens", "output_tokens", "cost_usd", "words", "reading_ease", "retrieval", "context", "error",

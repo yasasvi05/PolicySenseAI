@@ -5,6 +5,7 @@ import {
   CalendarClock,
   ClipboardList,
   Shield,
+  ShieldAlert,
   Sparkles,
   Wallet,
 } from 'lucide-react'
@@ -35,8 +36,11 @@ export default function Dashboard() {
 
   const { data, loading, error, reload } = useAsync(async () => {
     if (isBanking) {
-      const bankingData = await realApi.getBankingOverview()
-      return { ...bankingData, banking: true }
+      const [bankingData, alerts] = await Promise.all([
+        realApi.getBankingOverview(),
+        realApi.getBankAlerts().catch(() => []),   // the alert check must never stop the dashboard loading
+      ])
+      return { ...bankingData, alerts, banking: true }
     }
 
     const [policies, renewals, payments, claims] = await Promise.all([
@@ -72,6 +76,17 @@ export default function Dashboard() {
           title={`${greeting()}, ${user?.name?.split(' ')[0]} 👋`}
           subtitle="Here's an overview of your banking accounts and services."
         />
+
+        {(data?.alerts ?? []).filter((a) => a.status === 'new').length > 0 && (
+          <Link to="/app/alerts" className="mb-5 flex items-center gap-3 rounded-2xl border border-red-200 bg-red-50 p-4 text-red-900 transition hover:bg-red-100">
+            <ShieldAlert className="h-6 w-6 shrink-0 text-red-600" />
+            <div className="flex-1">
+              <p className="font-semibold">{(data.alerts.filter((a) => a.status === 'new')).length} unusual payment alert{data.alerts.filter((a) => a.status === 'new').length > 1 ? 's' : ''} need your attention</p>
+              <p className="text-sm text-red-700">{data.alerts.find((a) => a.status === 'new').title}. Tap to review and confirm whether this was you.</p>
+            </div>
+            <span className="text-sm font-medium underline">Review</span>
+          </Link>
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard

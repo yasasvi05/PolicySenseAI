@@ -8,6 +8,9 @@ import Dashboard from './pages/customer/Dashboard'
 import Assistant from './pages/customer/Assistant'
 import PolicyDetails from './pages/customer/PolicyDetails'
 import Payments from './pages/customer/Payments'
+import PaymentPlan from './pages/customer/PaymentPlan'
+import WhatIf from './pages/customer/WhatIf'
+import Alerts from './pages/customer/Alerts'
 import Renewals from './pages/customer/Renewals'
 import Claims from './pages/customer/Claims'
 import Notifications from './pages/customer/Notifications'
@@ -17,6 +20,7 @@ import Documents from './pages/admin/Documents'
 import Customers from './pages/admin/Customers'
 import CustomerDetail from './pages/admin/CustomerDetail'
 import Analytics from './pages/admin/Analytics'
+import Quality from './pages/admin/Quality'
 
 function Guard({ role, children }) {
   const { user } = useAuth()
@@ -33,6 +37,13 @@ function InsuranceOnly({ children }) {
   return children
 }
 
+// Security alerts exist only for banking customers.
+function BankingOnly({ children }) {
+  const { user } = useAuth()
+  if (user?.domain !== 'banking') return <Navigate to="/app" replace />
+  return children
+}
+
 export default function App() {
   return (
     <Routes>
@@ -44,6 +55,9 @@ export default function App() {
         <Route path="assistant" element={<Assistant />} />
         <Route path="policy" element={<InsuranceOnly><PolicyDetails /></InsuranceOnly>} />
         <Route path="payments" element={<InsuranceOnly><Payments /></InsuranceOnly>} />
+        <Route path="payment-plan" element={<InsuranceOnly><PaymentPlan /></InsuranceOnly>} />
+        <Route path="what-if" element={<InsuranceOnly><WhatIf /></InsuranceOnly>} />
+        <Route path="alerts" element={<BankingOnly><Alerts /></BankingOnly>} />
         <Route path="renewals" element={<InsuranceOnly><Renewals /></InsuranceOnly>} />
         <Route path="claims" element={<InsuranceOnly><Claims /></InsuranceOnly>} />
         <Route path="notifications" element={<Notifications />} />
@@ -55,6 +69,7 @@ export default function App() {
         <Route path="customers" element={<Customers />} />
         <Route path="customers/:id" element={<CustomerDetail />} />
         <Route path="analytics" element={<Analytics />} />
+        <Route path="quality" element={<Quality />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

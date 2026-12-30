@@ -1,13 +1,14 @@
 
 from datetime import date, timedelta
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..catalog import CATALOG
 from ..db import get_db
+from .. import anomaly, payment_plans, whatif
 from ..security import require_customer
 
 router = APIRouter(prefix="/api/customer", tags=["customer"])
@@ -387,6 +388,16 @@ def notifications(
                 ),
             })
 
+        for alert in anomaly.customer_alerts(db, user.bank_customer_id):
+            if alert["status"] == "new":
+                items.append({
+                    "id": f"alert-{alert['alert_key']}",
+                    "type": "alert",
+                    "title": f"Unusual activity ({alert['risk']} risk)",
+                    "date": alert["created_at"],
+                    "message": alert["title"] + ". Please confirm whether this was you.",
+                })
+
         return sorted(
             items,
             key=lambda item: item["date"],
@@ -394,3 +405,82 @@ def notifications(
         )
 
     return build_notifications(load_customer_data(db, user.customer_id))
+
+
+@router.get("/payment-plans")
+def payment_plan_overview(
+    user: models.User = Depends(require_customer),
+    db: Session = Depends(get_db),
+):
+    """Every policy with its plan options, upcoming due dates and savings recommendations."""
+    require_domain(user, "insurance")
+    policies = db.execute(
+        select(models.Policy)
+        .where(models.Policy.customer_id == user.customer_id)
+        .order_by(models.Policy.policy_status, models.Policy.renewal_due_date)
+    ).scalars().all()
+    return [payment_plans.plan_summary(db, p) for p in policies]
+
+
+@router.post("/payment-plans/{policy_id}")
+def change_payment_plan(
+    policy_id: int,
+    body: schemas.PaymentPlanChange,
+    user: models.User = Depends(require_customer),
+    db: Session = Depends(get_db),
+):
+    """Check the plan is permitted for this policy, then schedule it from the next renewal."""
+    require_domain(user, "insurance")
+    policy = db.get(models.Policy, policy_id)
+    if not policy or policy.customer_id != user.customer_id:
+        raise HTTPException(status_code=404, detail="Policy not found.")
+    try:
+        payment_plans.change_plan(db, policy, body.plan)
+    except payment_plans.PlanChangeError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    return payment_plans.plan_summary(db, policy)
+
+
+@router.get("/what-if")
+def what_if(
+    policy_id: int,
+    scenario: str = Query("late", pattern="^(late|missed|switch)$"),
+    days: int = Query(0, ge=0, le=365),
+    plan: str | None = Query(None),
+    user: models.User = Depends(require_customer),
+    db: Session = Depends(get_db),
+):
+    """What happens if the next premium is paid late, missed, or the payment plan is changed."""
+    require_domain(user, "insurance")
+    policy = db.get(models.Policy, policy_id)
+    if not policy or policy.customer_id != user.customer_id:
+        raise HTTPException(status_code=404, detail="Policy not found.")
+    if scenario == "switch" and plan not in payment_plans.PLANS:
+        raise HTTPException(status_code=400, detail="Choose one of: " + ", ".join(payment_plans.PLANS))
+    return whatif.simulate(db, policy, scenario, days=days, plan=plan)
+
+
+@router.get("/banking/alerts")
+def banking_alerts(
+    include_reviewed: bool = False,
+    user: models.User = Depends(require_customer),
+    db: Session = Depends(get_db),
+):
+    """Unusual payments found by comparing recent transactions with the customer's own history."""
+    require_domain(user, "banking")
+    return anomaly.customer_alerts(db, user.bank_customer_id, include_reviewed=include_reviewed)
+
+
+@router.post("/banking/alerts/{alert_key}/review")
+def review_banking_alert(
+    alert_key: str,
+    body: schemas.AlertReview,
+    user: models.User = Depends(require_customer),
+    db: Session = Depends(get_db),
+):
+    """The customer says 'this was me' or 'not me'. Nothing is blocked automatically."""
+    require_domain(user, "banking")
+    try:
+        return anomaly.review_alert(db, user.bank_customer_id, alert_key, body.decision)
+    except anomaly.AlertError as exc:
+        raise HTTPException(status_code=404 if "not found" in str(exc) else 400, detail=str(exc))

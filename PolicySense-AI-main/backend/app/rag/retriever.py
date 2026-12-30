@@ -13,7 +13,17 @@ from . import vectorstore
 log = logging.getLogger("policysense.retriever")
 
 INSURANCE_INTENTS = [
+    ("what_if", [
+        "what if", "what happens if", "what will happen if", "what would happen if", "if i pay", "if i miss",
+        "if i skip", "if i delay", "if i don't pay", "if i dont pay", "if i do not pay", "if i forget",
+        "if i am late", "if i'm late", "if my payment is late", "if payment is late", "if i stop paying",
+    ]),
     ("claim", ["claim", "reject", "settle"]),
+    ("payment_plan", [
+        "payment plan", "payment frequency", "instalment", "installment", "quarterly",
+        "half-yearly", "half yearly", "halfyearly", "monthly", "yearly", "annual premium",
+        "pay in parts", "switch plan", "switch to",
+    ]),
     ("penalty", ["extra", "charged", "penalty", "late fee", "fee", "charge"]),
     ("renewal", ["renew", "expire", "lapse", "miss", "due"]),
     ("coverage", ["cover", "benefit", "include", "exclusion", "policy"]),
@@ -25,6 +35,9 @@ POLICY_QUERY_HINT = {
         "fee schedule charges applicable disclosure waiver"
     ),
     "renewal": "renewal grace period lapse due date",
+    "payment_plan": "premium payment instalments late payment grace period renewal premium",
+    "what_if": "late payment fee grace period lapse renewal no-claim bonus",
+    "security": "unauthorized transaction fraud reporting customer liability suspicious activity secure",
     "claim": "claim rejection exclusions waiting period documents",
     "coverage": "coverage benefits inclusions exclusions",
     "transaction": (
@@ -58,7 +71,13 @@ def detect_intent(message: str, domain: str = "insurance") -> str:
     text = message.lower()
 
     if domain == "banking":
-        if any(word in text for word in ["complaint", "dispute", "fraud"]):
+        if any(word in text for word in [
+            "suspicious", "unusual", "fraud", "scam", "hacked", "unauthori", "not me",
+            "didn't make", "didnt make", "did not make", "security alert", "anomal",
+        ]):
+            return "security"
+
+        if any(word in text for word in ["complaint", "dispute"]):
             return "dispute"
 
         if any(word in text for word in [
@@ -201,6 +220,38 @@ def customer_context(
                 ("Premium", fmt_money(policy.premium_amount)),
             ]
 
+    elif intent == "what_if":
+        from .. import whatif
+
+        record = whatif.assistant_record(db, customer_id, message) or {}
+        first = (record.get("policies") or [None])[0] if record else None
+        if first:
+            highlights = [("Policy", first["policy_name"]), ("Scenario", record["question_type"])]
+            result = first.get("assessment")
+            if result:
+                if result.get("late_fee") is not None:
+                    highlights.append(("Late fee", fmt_money(result["late_fee"])))
+                highlights.append(("Result", result["headline"]))
+
+    elif intent == "payment_plan":
+        from .. import payment_plans
+
+        plans = payment_plans.assistant_overview(db, customer_id)
+        asked = message.lower()
+        plans.sort(key=lambda p: 0 if p["policy_type"].lower() in asked else 1)   # the policy the customer named comes first
+        if focus:
+            plans = [p for p in plans if p["policy_number"] == focus.id] or plans
+        if plans:
+            record = {"policies": plans}
+            first = plans[0]
+            highlights = [
+                ("Policy", first["policy_name"]),
+                ("Current plan", first["current_plan"]),
+                ("Annual premium", fmt_money(first["annual_premium"])),
+            ]
+            if first["recommendations"]:
+                highlights.append(("Suggestion", first["recommendations"][0].split(". ")[0]))
+
     elif intent == "claim":
         q = (
             select(models.Claim, models.Policy)
@@ -327,7 +378,13 @@ def banking_customer_context(
                 record.pop(key, None)
             highlights.append(("Accounts", str(len(accounts))))
 
-    if account_ids and intent in {"transaction", "penalty", "dispute", "general"}:
+    if intent == "security":
+        from .. import anomaly
+
+        record["unusual_activity"] = anomaly.assistant_record(db, customer_id)
+        highlights.append(("Unusual activity alerts", str(record["unusual_activity"]["alerts_found"])))
+
+    if account_ids and intent in {"transaction", "penalty", "dispute", "general", "security"}:
         transactions = db.execute(
             select(models.BankTransaction)
             .where(models.BankTransaction.account_id.in_(account_ids))

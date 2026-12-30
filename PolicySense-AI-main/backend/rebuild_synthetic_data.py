@@ -428,7 +428,7 @@ def rebuild(db, seed):
     rnd = random.Random(seed)
     before = {model.__tablename__: db.scalar(select(func.count()).select_from(model)) for model in (
         m.Policy, m.Payment, m.Claim, m.Renewal, m.BankAccount, m.BankTransaction, m.BankCard, m.BankLoan, m.BankComplaint)}
-    for model in (m.BankComplaint, m.BankCard, m.BankTransaction, m.BankLoan, m.BankAccount, m.Claim, m.Renewal, m.Payment, m.Policy):
+    for model in (m.BankAlertReview, m.BankComplaint, m.BankCard, m.BankTransaction, m.BankLoan, m.BankAccount, m.Claim, m.Renewal, m.Payment, m.PolicyPaymentPlan, m.Policy):
         db.execute(delete(model))
 
     customers = db.scalars(select(m.Customer).order_by(m.Customer.customer_id)).all()

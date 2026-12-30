@@ -5,7 +5,7 @@ import time
 
 from sqlalchemy.orm import Session
 
-from .. import models
+from .. import models, quality
 from . import generator, retriever
 
 
@@ -92,11 +92,25 @@ def answer_query(
         ),
     })
 
+    # Measurements saved with the answer, used by the admin quality report.
+    scores = [c["score"] for c in chunks if isinstance(c.get("score"), (int, float))]
+    metrics = {
+        "latency_ms": int((time.perf_counter() - t0) * 1000),
+        "retrieval": retrieval,
+        "top_score": max(scores) if scores else None,
+        "n_chunks": len(chunks),
+        "record_found": bool(ctx["record"]),
+        "model": generator.llm_display_name(generation) if generation in generator.LLM_MODES else generation,
+        "words": len(answer.split()),
+        "reading_ease": quality.reading_ease(answer),
+    }
+
     # Collect sources returned to the frontend.
     sources = {
         "customer_sources": ctx["highlights"],
         "customer_record": ctx["record"],
         "policy_sources": chunks,
+        "metrics": metrics,
     }
 
     # Save the query and answer in the database.

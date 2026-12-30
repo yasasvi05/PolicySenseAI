@@ -59,11 +59,19 @@ export function SourcesModal({ open, onClose, response, tab }) {
   )
 }
 
+const REASONS = [
+  ['wrong_figure', 'Wrong amount or date'], ['wrong_clause', 'Wrong policy clause'], ['wrong_record', 'Not my policy or account'],
+  ['not_answered', 'Did not answer my question'], ['hard_to_understand', 'Hard to understand'], ['other', 'Other'],
+]
+
 export default function HybridAnswer({ response, animate, onRegenerate, onStreamDone }) {
   const toast = useToast()
   const { shown, done } = useStreamedText(response.answer, animate)
   const [modal, setModal] = useState(null)
   const [vote, setVote] = useState(null)
+  const [asking, setAsking] = useState(false)
+  const [reason, setReason] = useState(null)
+  const [comment, setComment] = useState('')
   const [trace, setTrace] = useState(false)
   const [copied, setCopied] = useState(false)
   useEffect(() => { if (done) onStreamDone?.() }, [done]) // eslint-disable-line
@@ -71,10 +79,11 @@ export default function HybridAnswer({ response, animate, onRegenerate, onStream
   const copy = async () => {
     try { await navigator.clipboard.writeText(response.answer); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { toast('Copy isn’t available in this browser', 'error') }
   }
-  const rate = async (v) => {
+  const send = async (v, r = null, c = '') => {
     setVote(v)
-    try { await api.sendFeedback(response.query_id, v); toast('Thanks, your feedback helps us improve answers', 'info') } catch (e) { toast(e.message, 'error') }
+    try { await api.sendFeedback(response.query_id, v, r, c); setAsking(false); toast('Thanks, your feedback helps us improve answers', 'info') } catch (e) { toast(e.message, 'error') }
   }
+  const rate = (v) => { if (v === 'up') { setAsking(false); send('up') } else { setVote('down'); setAsking(true) } }
   const btn = 'rounded-lg p-2 text-navy-400 transition hover:bg-navy-50 hover:text-navy-800'
 
   return (
@@ -122,12 +131,28 @@ export default function HybridAnswer({ response, animate, onRegenerate, onStream
           <div className="flex flex-wrap items-center gap-1 border-t border-navy-100 pt-3">
             <button className={btn} onClick={copy} aria-label="Copy response" title="Copy response">{copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}</button>
             <button className={btn} onClick={onRegenerate} aria-label="Regenerate" title="Regenerate"><RefreshCw className="h-4 w-4" /></button>
-            <button className={cx(btn, vote === 'up' && 'bg-emerald-50 text-emerald-700')} onClick={() => rate('up')} aria-label="Helpful"><ThumbsUp className="h-4 w-4" /></button>
-            <button className={cx(btn, vote === 'down' && 'bg-red-50 text-red-700')} onClick={() => rate('down')} aria-label="Not helpful"><ThumbsDown className="h-4 w-4" /></button>
+            <button className={cx(btn, vote === 'up' && 'bg-emerald-50 text-emerald-700')} onClick={() => rate('up')} aria-label="Helpful" title="Helpful"><ThumbsUp className="h-4 w-4" /></button>
+            <button className={cx(btn, vote === 'down' && 'bg-red-50 text-red-700')} onClick={() => rate('down')} aria-label="Not correct" title="Not correct"><ThumbsDown className="h-4 w-4" /></button>
             <button className="ml-1 rounded-lg px-2.5 py-1.5 text-sm font-medium text-azure-700 hover:bg-azure-50" onClick={() => setModal('both')}>View sources</button>
             <button className="ml-auto inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-navy-500 hover:bg-navy-50" onClick={() => setTrace(!trace)}>
               How this was built<ChevronDown className={cx('h-3.5 w-3.5 transition', trace && 'rotate-180')} /></button>
           </div>
+
+          {asking && (
+            <div className="rounded-xl border border-red-100 bg-red-50/60 p-3.5">
+              <p className="text-sm font-semibold text-navy-900">What was wrong with this answer?</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {REASONS.map(([k, label]) => (
+                  <button key={k} type="button" aria-pressed={reason === k} onClick={() => setReason(k)}
+                    className={cx('rounded-full border px-3 py-1 text-xs font-medium transition', reason === k ? 'border-red-300 bg-red-100 text-red-800' : 'border-navy-200 bg-white text-navy-600 hover:bg-navy-50')}>{label}</button>))}
+              </div>
+              <textarea className="input mt-3 min-h-[64px] w-full text-sm" maxLength={500} placeholder="Add a comment (optional)" value={comment} onChange={(e) => setComment(e.target.value)} aria-label="Comment" />
+              <div className="mt-2 flex gap-2">
+                <button className="btn-primary px-3 py-1.5" onClick={() => send('down', reason, comment)}>Send feedback</button>
+                <button className="btn-outline px-3 py-1.5" onClick={() => send('down')}>Skip</button>
+              </div>
+            </div>
+          )}
 
           {trace && (
             <ol className="grid gap-2 rounded-xl bg-navy-900 p-3.5 text-xs text-navy-200 sm:grid-cols-5">

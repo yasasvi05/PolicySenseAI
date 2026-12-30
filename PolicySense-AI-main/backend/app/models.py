@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -50,6 +50,31 @@ class Payment(Base):
     payment_mode: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     late_fee: Mapped[float] = mapped_column(Float, default=0)
     transaction_id: Mapped[str] = mapped_column(String(20), unique=True)
+
+
+class PolicyPaymentPlan(Base):
+    """A customer's request to pay a policy's premium yearly, half-yearly, quarterly or monthly."""
+    __tablename__ = "policy_payment_plans"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    policy_id: Mapped[int] = mapped_column(ForeignKey("policies.policy_id"), index=True)
+    customer_id: Mapped[str] = mapped_column(ForeignKey("customers.customer_id"), index=True)
+    plan: Mapped[str] = mapped_column(String(20))
+    previous_plan: Mapped[str] = mapped_column(String(20))
+    effective_from: Mapped[date] = mapped_column(Date)
+    requested_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+
+
+class ResponseFeedback(Base):
+    """A customer's rating of one assistant answer. One row per customer per answer; changing your mind updates it."""
+    __tablename__ = "response_feedback"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    query_id: Mapped[int] = mapped_column(ForeignKey("query_logs.id"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    rating: Mapped[str] = mapped_column(String(10))
+    reason: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    comment: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
 class Claim(Base):
@@ -237,3 +262,14 @@ class BankComplaint(Base):
     complaint_status: Mapped[str] = mapped_column(String(30))
     resolution: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
+
+
+class BankAlertReview(Base):
+    """A customer's answer to an unusual-activity alert: 'me' (it was me) or 'not_me' (please help)."""
+    __tablename__ = "bank_alert_reviews"
+    __table_args__ = (UniqueConstraint("customer_id", "alert_key", name="uq_alert_review"),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    customer_id: Mapped[str] = mapped_column(ForeignKey("bank_customers.customer_id"), index=True)
+    alert_key: Mapped[str] = mapped_column(String(40), index=True)
+    decision: Mapped[str] = mapped_column(String(10))
+    decided_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

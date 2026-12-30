@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { Bell, BarChart3, CreditCard, FileSearch, FileText, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, Sparkles, UserCircle, Users, X, ClipboardList } from 'lucide-react'
+import { Bell, BarChart3, CreditCard, FileSearch, FileText, LayoutDashboard, LogOut, Menu, RefreshCw, ShieldCheck, Sparkles, UserCircle, Users, X, ClipboardList, CalendarClock, ThumbsUp, Calculator, ShieldAlert } from 'lucide-react'
 import { useAuth } from '../../context/AuthContext'
 import { USE_MOCK } from '../../services'
 import { Logo, ConfirmDialog } from '../ui'
@@ -12,6 +12,8 @@ const CUSTOMER_NAV = [
   { to: '/app/policy', label: 'Policy Details', icon: ShieldCheck },
   { to: '/app/payments', label: 'Payments & Penalties', icon: CreditCard },
   { to: '/app/renewals', label: 'Renewal Center', icon: RefreshCw },
+  { to: '/app/payment-plan', label: 'Payment Plan', icon: CalendarClock },
+  { to: '/app/what-if', label: 'What-if Simulator', icon: Calculator },
   { to: '/app/claims', label: 'Claims', icon: ClipboardList },
   { to: '/app/notifications', label: 'Notifications', icon: Bell },
   { to: '/app/profile', label: 'Profile', icon: UserCircle },
@@ -19,6 +21,7 @@ const CUSTOMER_NAV = [
 const BANKING_NAV = [
   { to: '/app', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/app/assistant', label: 'AI Banking Assistant', icon: Sparkles },
+  { to: '/app/alerts', label: 'Security Alerts', icon: ShieldAlert },
   { to: '/app/notifications', label: 'Notifications', icon: Bell },
   { to: '/app/profile', label: 'Profile', icon: UserCircle },
 ]
@@ -27,6 +30,7 @@ const ADMIN_NAV = [
   { to: '/admin/documents', label: 'Document Management', icon: FileText },
   { to: '/admin/customers', label: 'Customers', icon: Users },
   { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+  { to: '/admin/quality', label: 'Quality & Feedback', icon: ThumbsUp },
 ]
 
 export default function AppLayout({ role }) {

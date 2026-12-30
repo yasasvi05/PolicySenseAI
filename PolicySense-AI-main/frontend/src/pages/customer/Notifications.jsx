@@ -9,7 +9,7 @@ const META = {
   renewal: { icon: CalendarClock, tone: 'bg-azure-50 text-azure-600' }, payment_due: { icon: Wallet, tone: 'bg-amber-50 text-amber-600' },
   payment_received: { icon: CreditCard, tone: 'bg-emerald-50 text-emerald-600' }, penalty: { icon: AlertTriangle, tone: 'bg-red-50 text-red-600' },
   claim: { icon: ClipboardList, tone: 'bg-azure-50 text-azure-600' }, expiry: { icon: ShieldAlert, tone: 'bg-amber-50 text-amber-600' },
-  transaction: { icon: CreditCard, tone: 'bg-amber-50 text-amber-600' }, complaint: { icon: ClipboardList, tone: 'bg-azure-50 text-azure-600' },
+  transaction: { icon: CreditCard, tone: 'bg-amber-50 text-amber-600' }, complaint: { icon: ClipboardList, tone: 'bg-azure-50 text-azure-600' }, alert: { icon: ShieldAlert, tone: 'bg-red-50 text-red-600' },
 }
 
 export default function Notifications() {

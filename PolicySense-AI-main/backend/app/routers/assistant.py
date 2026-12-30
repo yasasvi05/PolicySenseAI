@@ -1,5 +1,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException
+from datetime import datetime
+
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
@@ -63,7 +66,20 @@ def feedback(
     if not log or not _owns_query(user, log):
         raise HTTPException(status_code=404, detail="Query not found")
 
-    log.feedback = body.value
+    log.feedback = body.value        # kept so older reports still work
+    reason = body.reason if body.value == "down" else None
+    comment = (body.comment or "").strip() or None
+    existing = db.scalars(
+        select(models.ResponseFeedback).where(
+            models.ResponseFeedback.query_id == log.id,
+            models.ResponseFeedback.user_id == user.id,
+        )
+    ).first()
+    if existing:
+        existing.rating, existing.reason, existing.comment = body.value, reason, comment
+        existing.updated_at = datetime.utcnow()
+    else:
+        db.add(models.ResponseFeedback(query_id=log.id, user_id=user.id, rating=body.value, reason=reason, comment=comment))
     db.commit()
 
     return {"ok": True}

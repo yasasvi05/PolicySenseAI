@@ -10,11 +10,16 @@ export const realApi = {
   getPolicies: () => http('/api/customer/policies'), 
   getPayments: () => http('/api/customer/payments'),
   getRenewals: () => http('/api/customer/renewals'),
+  getPaymentPlans: () => http('/api/customer/payment-plans'),
+  getBankAlerts: (includeReviewed = false) => http(`/api/customer/banking/alerts?include_reviewed=${includeReviewed}`),
+  reviewBankAlert: (alertKey, decision) => http(`/api/customer/banking/alerts/${alertKey}/review`, { method: 'POST', body: { decision } }),
+  getWhatIf: ({ policyId, scenario = 'late', days = 0, plan }) => http(`/api/customer/what-if?policy_id=${policyId}&scenario=${scenario}&days=${days}${plan ? `&plan=${encodeURIComponent(plan)}` : ''}`),
+  changePaymentPlan: (policyId, plan) => http(`/api/customer/payment-plans/${policyId}`, { method: 'POST', body: { plan } }),
   getClaims: () => http('/api/customer/claims'),
   getNotifications: () => http('/api/customer/notifications'),
   queryAssistant: ({ message, context }) => http('/api/assistant/query', { method: 'POST', body: { message, context } }),
   getSources: (queryId) => http(`/api/assistant/sources?query_id=${queryId}`),
-  sendFeedback: (query_id, value) => http('/api/assistant/feedback', { method: 'POST', body: { query_id, value } }),
+  sendFeedback: (query_id, value, reason, comment) => http('/api/assistant/feedback', { method: 'POST', body: { query_id, value, reason: reason || undefined, comment: comment || undefined } }),
   getDocuments: () => http('/api/admin/documents'),
   uploadDocument: (file, policyType, domain = 'insurance') => {
   const form = new FormData()
@@ -30,4 +35,5 @@ export const realApi = {
   getCustomers: () => http('/api/admin/customers'),
   getCustomer: (id) => http(`/api/admin/customers/${id}`),
   getAnalytics: () => http('/api/admin/analytics'),
+  getQualityReport: ({ days = 30, domain = 'all', includeDemo = false } = {}) => http(`/api/admin/quality?days=${days}&domain=${domain}&include_demo=${includeDemo}`),
 }
